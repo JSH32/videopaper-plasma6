@@ -103,6 +103,13 @@ jobs:
         with:
           files: artifacts/*
           generate_release_notes: true
+      - name: Trigger COPR build
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+        run: |
+          if [[ -n "${COPR_WEBHOOK_URL}" ]]; then
+            curl -fsSL -X POST "${COPR_WEBHOOK_URL}"
+          fi
 
   pages:
     needs: [ fedora, debian ]
