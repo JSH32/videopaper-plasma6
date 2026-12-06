@@ -34,7 +34,12 @@ WallpaperItem {
         active: !root.isLockScreen && root.pauseMode !== 2
         source: "WindowMonitor.qml"
         onLoaded: {
-            item.screenGeometry = Qt.binding(() => root.parent ? root.parent.screenGeometry : null);
+            item.screenGeometry = Qt.binding(() => {
+                if (root.parent && root.parent.screenGeometry) {
+                    return root.parent.screenGeometry;
+                }
+                return Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height);
+            });
             item.activeScreenOnly = Qt.binding(() => root.configuration.ActiveScreenOnly ?? true);
         }
     }

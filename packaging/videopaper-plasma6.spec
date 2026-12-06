@@ -1,5 +1,5 @@
 Name:           videopaper-plasma6
-Version:        0.1.2
+Version:        0.1.3
 Release:        1%{?dist}
 Summary:        Lightweight video wallpaper plugin for KDE Plasma 6
 
@@ -46,6 +46,9 @@ windows.
 %{_datadir}/plasma/wallpapers/org.videopaper.plasma6/
 
 %changelog
+* Sun Dec 06 2026 JSH32 <https://github.com/JSH32/videopaper-plasma6> - 0.1.3-1
+- Fix Plasma 6.5 System Settings multi-monitor switching, screenGeometry fallback, and worker restart
+
 * Sun Dec 06 2026 JSH32 <https://github.com/JSH32/videopaper-plasma6> - 0.1.2-1
 - Fix sws_scale SIMD buffer overflow on non-aligned monitor widths
 

@@ -26,7 +26,7 @@ Item {
         activity: activityInfo.currentActivity
         screenGeometry: root.screenGeometry
         filterByVirtualDesktop: true
-        filterByScreen: root.activeScreenOnly && root.screenGeometry !== null
+        filterByScreen: root.activeScreenOnly && root.screenGeometry !== null && root.screenGeometry !== undefined
         filterByActivity: true
         filterMinimized: true
 

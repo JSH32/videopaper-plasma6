@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -166,7 +167,7 @@ void LiteVideoItem::reconcilePlayback()
     }
 
     m_paused.store(false, std::memory_order_release);
-    if (!m_worker.joinable()) {
+    if (!m_worker.joinable() || !m_running.load(std::memory_order_acquire)) {
         startWorker();
     } else {
         m_ctrlCv.notify_all();
@@ -184,6 +185,7 @@ void LiteVideoItem::startWorker()
 
     m_stop.store(false, std::memory_order_release);
     m_paused.store(!m_playing, std::memory_order_release);
+    m_running.store(true, std::memory_order_release);
     const int64_t resumePts = m_lastPtsUs.load(std::memory_order_relaxed);
 
     m_worker = std::thread(&LiteVideoItem::decodeLoop, this, path, resumePts);
@@ -231,6 +233,7 @@ void LiteVideoItem::decodeLoop(std::string path, int64_t resumePtsUs)
         if (frame) av_frame_free(&frame);
         if (codecCtx) avcodec_free_context(&codecCtx);
         if (fmtCtx) avformat_close_input(&fmtCtx);
+        m_running.store(false, std::memory_order_release);
     };
 
     if (avformat_open_input(&fmtCtx, path.c_str(), nullptr, nullptr) < 0) {
@@ -300,7 +303,7 @@ void LiteVideoItem::decodeLoop(std::string path, int64_t resumePtsUs)
 
         const int ret = av_read_frame(fmtCtx, pkt);
         if (ret == AVERROR_EOF) {
-            av_seek_frame(fmtCtx, videoStream, 0, AVSEEK_FLAG_BACKWARD);
+            avformat_seek_file(fmtCtx, videoStream, std::numeric_limits<int64_t>::min(), 0, std::numeric_limits<int64_t>::max(), 0);
             avcodec_flush_buffers(codecCtx);
             m_lastPtsUs.store(0, std::memory_order_relaxed);
             continue;

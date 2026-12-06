@@ -76,6 +76,7 @@ private:
     std::thread m_worker;
     std::atomic<bool> m_stop{false};
     std::atomic<bool> m_paused{false};
+    std::atomic<bool> m_running{false};
     std::atomic<int> m_targetWidth{2560};
     std::atomic<int> m_targetHeight{1440};
     std::atomic<int> m_maxFpsAtomic{0};

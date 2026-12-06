@@ -12,6 +12,7 @@ ColumnLayout {
     property var configDialog
     property var wallpaperConfiguration
     property var parentLayout
+    property var screen
     property var screenSize: Qt.size(Screen.width, Screen.height)
     property alias formLayout: settingsForm
     signal configurationChanged()
