@@ -107,8 +107,9 @@ jobs:
         env:
           COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
         run: |
-          if [[ -n "${COPR_WEBHOOK_URL}" ]]; then
-            curl -fsSL -X POST "${COPR_WEBHOOK_URL}"
+          URL="$(printf '%s' "${COPR_WEBHOOK_URL}" | tr -d '[:space:]')"
+          if [[ -n "${URL}" ]]; then
+            curl -fsSL -X POST "${URL}"
           fi
 
   pages:
@@ -158,9 +159,13 @@ jobs:
           done
 
           sed "s/__VERSION__/${GITHUB_REF_NAME}/g" packaging/pages/index.html > site/index.html
+          touch site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
