@@ -1,5 +1,5 @@
 Name:           videopaper-plasma6
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Lightweight video wallpaper plugin for KDE Plasma 6
 
@@ -46,5 +46,8 @@ windows.
 %{_datadir}/plasma/wallpapers/org.videopaper.plasma6/
 
 %changelog
+* Sun Dec 06 2026 JSH32 <https://github.com/JSH32/videopaper-plasma6> - 0.1.1-1
+- Fix Plasma 6 Apply button wiring and refine wallpaper settings UI
+
 * Sun Dec 06 2026 JSH32 <https://github.com/JSH32/videopaper-plasma6> - 0.1.0-1
 - Initial release

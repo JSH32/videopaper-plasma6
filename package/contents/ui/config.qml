@@ -9,18 +9,37 @@ import org.videopaper.plasma6.private
 ColumnLayout {
     id: root
 
+    property var configDialog
+    property var wallpaperConfiguration
     property var parentLayout
+    property var screenSize: Qt.size(Screen.width, Screen.height)
     property alias formLayout: settingsForm
+    signal configurationChanged()
 
     property string cfg_VideoPath
+    property string cfg_VideoPathDefault: ""
     property int cfg_FillMode: 0
+    property int cfg_FillModeDefault: 0
     property int cfg_PauseMode: 0
+    property int cfg_PauseModeDefault: 0
     property bool cfg_ActiveScreenOnly: true
+    property bool cfg_ActiveScreenOnlyDefault: true
     property bool cfg_UnloadWhenPaused: true
+    property bool cfg_UnloadWhenPausedDefault: true
     property int cfg_MaxFps: 0
+    property int cfg_MaxFpsDefault: 0
     property color cfg_BackgroundColor: "#000000"
+    property color cfg_BackgroundColorDefault: "#000000"
+
+    property bool previewPaused: false
 
     readonly property string repoUrl: "https://github.com/JSH32/videopaper-plasma6"
+    readonly property real screenAspect: {
+        if (screenSize && screenSize.width > 0 && screenSize.height > 0) {
+            return screenSize.width / screenSize.height;
+        }
+        return 16.0 / 9.0;
+    }
 
     function fileBasename(path) {
         if (!path) {
@@ -31,18 +50,30 @@ ColumnLayout {
         return parts[parts.length - 1] || cleaned;
     }
 
+    function displayPath(path) {
+        if (!path) {
+            return "";
+        }
+        return path.replace(/^file:\/\//, "");
+    }
+
     spacing: Kirigami.Units.largeSpacing
 
     RowLayout {
+        readonly property real headerWidth: Math.min(Math.max(460, previewCard.Layout.preferredWidth), Math.max(240, root.width - Kirigami.Units.largeSpacing * 2))
+        Layout.alignment: Qt.AlignHCenter
         Layout.fillWidth: true
+        Layout.preferredWidth: headerWidth
+        Layout.maximumWidth: headerWidth
+        Layout.topMargin: Kirigami.Units.smallSpacing
         spacing: Kirigami.Units.smallSpacing
 
         Image {
             source: Qt.resolvedUrl("../images/logo.svg")
-            sourceSize.width: 28
-            sourceSize.height: 28
-            Layout.preferredWidth: 28
-            Layout.preferredHeight: 28
+            sourceSize.width: 26
+            sourceSize.height: 26
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
             fillMode: Image.PreserveAspectFit
             smooth: true
         }
@@ -64,21 +95,32 @@ ColumnLayout {
     }
 
     Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 204
-        radius: 4
+        id: previewCard
+        readonly property real maxPreviewWidth: Math.min(560, Math.max(240, root.width - Kirigami.Units.largeSpacing * 2))
+        readonly property real maxPreviewHeight: 315
+        readonly property real computedWidth: Math.min(maxPreviewWidth, maxPreviewHeight * root.screenAspect)
+        readonly property real computedHeight: computedWidth / root.screenAspect
+
+        Layout.alignment: Qt.AlignHCenter
+        Layout.preferredWidth: Math.round(computedWidth)
+        Layout.preferredHeight: Math.round(computedHeight)
+        radius: 6
         color: root.cfg_BackgroundColor
         border.width: 1
-        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.16)
+        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.18)
         clip: true
+
+        HoverHandler {
+            id: previewHover
+        }
 
         LiteVideoItem {
             anchors.fill: parent
             anchors.margins: 1
             source: root.cfg_VideoPath
             fillMode: root.cfg_FillMode
-            playing: root.visible && root.cfg_VideoPath.length > 0
-            unloadWhenPaused: true
+            playing: root.visible && root.cfg_VideoPath.length > 0 && !root.previewPaused
+            unloadWhenPaused: false
             maxFps: 24
         }
 
@@ -110,23 +152,74 @@ ColumnLayout {
         }
 
         Rectangle {
+            visible: root.cfg_VideoPath.length > 0 && (previewHover.hovered || root.previewPaused)
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Kirigami.Units.smallSpacing + 2
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.rgba(0, 0, 0, 0.65)
+            implicitWidth: 30
+            implicitHeight: 30
+
+            QQC2.ToolButton {
+                anchors.fill: parent
+                icon.name: root.previewPaused ? "media-playback-start" : "media-playback-pause"
+                icon.color: "#F1F5F9"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: root.previewPaused ? "Resume preview" : "Pause preview"
+                onClicked: root.previewPaused = !root.previewPaused
+            }
+        }
+
+        Rectangle {
             visible: root.cfg_VideoPath.length > 0
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: Kirigami.Units.smallSpacing + 2
             radius: Kirigami.Units.cornerRadius
-            color: Qt.rgba(0, 0, 0, 0.62)
-            implicitWidth: previewCaption.implicitWidth + 14
-            implicitHeight: previewCaption.implicitHeight + 6
+            color: Qt.rgba(0, 0, 0, 0.65)
+            implicitWidth: captionRow.implicitWidth + 14
+            implicitHeight: captionRow.implicitHeight + 6
+
+            RowLayout {
+                id: captionRow
+                anchors.centerIn: parent
+                spacing: 5
+
+                Kirigami.Icon {
+                    source: "video-x-generic"
+                    implicitWidth: 14
+                    implicitHeight: 14
+                    color: "#CBD5E1"
+                    isMask: true
+                }
+
+                QQC2.Label {
+                    text: root.fileBasename(root.cfg_VideoPath)
+                    color: "#F1F5F9"
+                    font: Kirigami.Theme.smallFont
+                    elide: Text.ElideMiddle
+                    maximumLineCount: 1
+                }
+            }
+        }
+
+        Rectangle {
+            visible: root.screenSize && root.screenSize.width > 0 && root.screenSize.height > 0
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: Kirigami.Units.smallSpacing + 2
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.rgba(0, 0, 0, 0.55)
+            implicitWidth: resLabel.implicitWidth + 12
+            implicitHeight: resLabel.implicitHeight + 6
 
             QQC2.Label {
-                id: previewCaption
+                id: resLabel
                 anchors.centerIn: parent
-                text: root.fileBasename(root.cfg_VideoPath)
-                color: "#F1F5F9"
+                text: Math.round(root.screenSize.width) + "×" + Math.round(root.screenSize.height)
+                color: "#CBD5E1"
                 font: Kirigami.Theme.smallFont
-                elide: Text.ElideMiddle
-                maximumLineCount: 1
             }
         }
     }
@@ -134,6 +227,10 @@ ColumnLayout {
     Kirigami.FormLayout {
         id: settingsForm
         Layout.fillWidth: true
+        Layout.maximumWidth: 640
+        Layout.alignment: Qt.AlignHCenter
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        Layout.rightMargin: Kirigami.Units.largeSpacing
         wideMode: root.width >= 520
         twinFormLayouts: root.parentLayout ? [root.parentLayout] : []
 
@@ -149,7 +246,7 @@ ColumnLayout {
             QQC2.TextField {
                 Layout.fillWidth: true
                 placeholderText: "/path/to/wallpaper.mp4"
-                text: root.cfg_VideoPath
+                text: root.displayPath(root.cfg_VideoPath)
                 onTextEdited: root.cfg_VideoPath = text
             }
 
@@ -177,11 +274,16 @@ ColumnLayout {
             }
 
             Repeater {
-                model: ["Crop", "Fit", "Stretch"]
+                model: [
+                    { label: "Crop", icon: "view-fullscreen" },
+                    { label: "Fit", icon: "zoom-fit-best" },
+                    { label: "Stretch", icon: "transform-scale" }
+                ]
                 delegate: QQC2.Button {
                     required property int index
-                    required property string modelData
-                    text: modelData
+                    required property var modelData
+                    text: modelData.label
+                    icon.name: modelData.icon
                     checkable: true
                     checked: root.cfg_FillMode === index
                     QQC2.ButtonGroup.group: fillModeGroup
@@ -190,10 +292,20 @@ ColumnLayout {
             }
         }
 
-        KQuickControls.ColorButton {
+        RowLayout {
             Kirigami.FormData.label: "Background color:"
-            color: root.cfg_BackgroundColor
-            onColorChanged: root.cfg_BackgroundColor = color
+            spacing: Kirigami.Units.smallSpacing
+
+            KQuickControls.ColorButton {
+                color: root.cfg_BackgroundColor
+                onColorChanged: root.cfg_BackgroundColor = color
+            }
+
+            QQC2.Label {
+                text: "Shown when letterboxing or unloaded"
+                opacity: 0.65
+                font: Kirigami.Theme.smallFont
+            }
         }
 
         Kirigami.Separator {
@@ -202,8 +314,8 @@ ColumnLayout {
         }
 
         QQC2.ComboBox {
-            Kirigami.FormData.label: "Pause playback when:"
-            model: ["Maximized or fullscreen window", "Any visible window", "Never"]
+            Kirigami.FormData.label: "Pause playback:"
+            model: ["When a window is maximized or fullscreen", "When any window is visible", "Never"]
             currentIndex: root.cfg_PauseMode
             onActivated: index => root.cfg_PauseMode = index
         }
@@ -216,45 +328,34 @@ ColumnLayout {
             onToggled: root.cfg_ActiveScreenOnly = checked
         }
 
-        ColumnLayout {
-            Kirigami.FormData.label: "VRAM unloading:"
-            spacing: 2
+        QQC2.CheckBox {
+            Kirigami.FormData.label: "VRAM saving:"
+            text: "Unload decoder & release GPU texture when paused"
+            checked: root.cfg_UnloadWhenPaused
+            onToggled: root.cfg_UnloadWhenPaused = checked
+        }
 
-            QQC2.CheckBox {
-                text: "Unload decoder & release GPU texture when paused"
-                checked: root.cfg_UnloadWhenPaused
-                onToggled: root.cfg_UnloadWhenPaused = checked
-            }
-
-            QQC2.Label {
-                text: "Frees all wallpaper VRAM (0 MB) while games or fullscreen apps are active."
-                opacity: 0.68
-                font: Kirigami.Theme.smallFont
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
+        QQC2.Label {
+            text: "Drops wallpaper VRAM to 0 MB while games or fullscreen apps are active."
+            opacity: 0.65
+            font: Kirigami.Theme.smallFont
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+            Layout.topMargin: -Kirigami.Units.smallSpacing
         }
 
         RowLayout {
             Kirigami.FormData.label: "FPS cap:"
-            spacing: Kirigami.Units.smallSpacing
+            spacing: 4
 
-            QQC2.SpinBox {
-                from: 0
-                to: 120
-                stepSize: 5
-                value: root.cfg_MaxFps
-                onValueModified: root.cfg_MaxFps = value
-            }
-
-            QQC2.Label {
-                text: root.cfg_MaxFps === 0 ? "Native" : "fps"
-                opacity: 0.72
+            QQC2.ButtonGroup {
+                id: fpsPresetGroup
             }
 
             Repeater {
                 model: [
                     { label: "Native", value: 0 },
+                    { label: "24", value: 24 },
                     { label: "30", value: 30 },
                     { label: "60", value: 60 }
                 ]
@@ -263,10 +364,23 @@ ColumnLayout {
                     text: modelData.label
                     checkable: true
                     checked: root.cfg_MaxFps === modelData.value
+                    QQC2.ButtonGroup.group: fpsPresetGroup
                     onClicked: root.cfg_MaxFps = modelData.value
                 }
             }
+
+            QQC2.SpinBox {
+                from: 0
+                to: 120
+                stepSize: 5
+                value: root.cfg_MaxFps
+                onValueModified: root.cfg_MaxFps = value
+            }
         }
+    }
+
+    Item {
+        Layout.fillHeight: true
     }
 
     FileDialog {

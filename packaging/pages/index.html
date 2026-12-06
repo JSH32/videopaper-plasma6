@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>videopaper</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #14171e;
+      --surface: #1a1e27;
+      --border: #262c3a;
+      --text: #dce3ec;
+      --muted: #8b96a6;
+      --accent: #8fa6b8;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 60px 28px 72px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+      padding-bottom: 44px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .brand svg {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+    }
+    .wordmark {
+      font-family: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
+      font-size: 1.95rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .wordmark .c1 { color: #cbd5e1; }
+    .wordmark .c2 { color: #8fa6b8; }
+
+    .hero-brand p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 420px;
+    }
+
+    .links {
+      font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .links a:hover { text-decoration: underline; }
+    .sep { margin: 0 8px; opacity: 0.35; }
+
+    .shot {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #1e212b;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+    }
+    .shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      opacity: 0.94;
+    }
+
+    .install {
+      padding-top: 38px;
+    }
+    .install h2 {
+      margin: 0 0 20px;
+      font-size: 0.82rem;
+      font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .distro-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .distro-row {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .distro-name {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: 10px;
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+    .distro-name img {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .distro-sub {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 400;
+      color: var(--muted);
+      font-family: ui-monospace, Menlo, monospace;
+    }
+
+    .code-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      padding: 10px 10px 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    pre {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+      font-size: 0.77rem;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .copy-btn {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    .note {
+      margin-top: 24px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .note code {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 0.86em;
+      color: var(--text);
+    }
+
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; gap: 28px; }
+      .shot { max-width: 420px; }
+      .distro-row { grid-template-columns: 1fr; gap: 8px; }
+      .distro-name { padding-top: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <div class="hero-brand">
+        <div class="brand">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" x="6" y="10" width="52" height="36" rx="5"/>
+            <polygon fill="#8fa6b8" points="27,20 27,36 41,28"/>
+            <line fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round" x1="22" y1="54" x2="42" y2="54"/>
+          </svg>
+          <span class="wordmark"><span class="c1">video</span><span class="c2">paper</span></span>
+        </div>
+        <p>Lightweight, low-VRAM video wallpaper plugin for KDE Plasma 6 desktop &amp; lockscreen. Pauses and frees GPU memory automatically when covered.</p>
+        <div class="links">
+          <span>__VERSION__</span>
+          <span class="sep">|</span>
+          <a href="https://github.com/JSH32/videopaper-plasma6">GitHub</a>
+          <span class="sep">|</span>
+          <a href="https://github.com/JSH32/videopaper-plasma6/releases/latest">Releases</a>
+          <span class="sep">|</span>
+          <a href="https://github.com/JSH32/videopaper-plasma6/blob/main/LICENSE">MIT</a>
+        </div>
+      </div>
+
+      <div class="shot">
+        <img src="assets/screenshot.png" alt="VideoPaper Plasma 6 settings" />
+      </div>
+    </section>
+
+    <section class="install">
+      <h2>Install</h2>
+      <div class="distro-list">
+        <div class="distro-row">
+          <div class="distro-name">
+            <img src="https://cdn.simpleicons.org/fedora/51A2DA" alt="" />
+            <div>Fedora<span class="distro-sub">COPR (43-45)</span></div>
+          </div>
+          <div class="code-wrap">
+            <pre><code>sudo dnf copr enable jsh32/videopaper-plasma6
+sudo dnf install videopaper-plasma6</code></pre>
+            <button class="copy-btn">copy</button>
+          </div>
+        </div>
+
+        <div class="distro-row">
+          <div class="distro-name">
+            <img src="https://cdn.simpleicons.org/debian/A81D33" alt="" />
+            <div>Debian<span class="distro-sub">APT (Trixie)</span></div>
+          </div>
+          <div class="code-wrap">
+            <pre><code>echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/debian-trixie ./" \
+  | sudo tee /etc/apt/sources.list.d/videopaper.list
+sudo apt update &amp;&amp; sudo apt install videopaper-plasma6</code></pre>
+            <button class="copy-btn">copy</button>
+          </div>
+        </div>
+
+        <div class="distro-row">
+          <div class="distro-name">
+            <img src="https://cdn.simpleicons.org/ubuntu/E95420" alt="" />
+            <div>Ubuntu<span class="distro-sub">APT (26.04)</span></div>
+          </div>
+          <div class="code-wrap">
+            <pre><code>echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/ubuntu-26.04 ./" \
+  | sudo tee /etc/apt/sources.list.d/videopaper.list
+sudo apt update &amp;&amp; sudo apt install videopaper-plasma6</code></pre>
+            <button class="copy-btn">copy</button>
+          </div>
+        </div>
+
+        <div class="distro-row">
+          <div class="distro-name">
+            <img src="https://cdn.simpleicons.org/nixos/5277C3" alt="" />
+            <div>NixOS<span class="distro-sub">flake.nix</span></div>
+          </div>
+          <div class="code-wrap">
+            <pre><code>inputs.videopaper-plasma6.url = "github:JSH32/videopaper-plasma6";</code></pre>
+            <button class="copy-btn">copy</button>
+          </div>
+        </div>
+
+        <div class="distro-row">
+          <div class="distro-name">
+            <img src="https://cdn.simpleicons.org/archlinux/1793D1" alt="" />
+            <div>Arch<span class="distro-sub">PKGBUILD</span></div>
+          </div>
+          <div class="code-wrap">
+            <pre><code>git clone https://github.com/JSH32/videopaper-plasma6.git
+cd videopaper-plasma6/packaging &amp;&amp; makepkg -si</code></pre>
+            <button class="copy-btn">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="note">After installing, restart Plasma with <code>systemctl --user restart plasma-plasmashell</code> and select <strong>VideoPaper</strong> under Wallpaper or Screen Locking settings.</p>
+    </section>
+  </main>
+
+  <script>
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(btn.previousElementSibling.textContent).then(() => {
+          btn.textContent = 'copied';
+          setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

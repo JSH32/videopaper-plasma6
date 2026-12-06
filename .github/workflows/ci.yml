@@ -130,7 +130,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg
           mkdir -p site/assets site/apt site/rpm
-          cp assets/banner.svg assets/logo.svg site/assets/
+          cp assets/banner.svg assets/logo.svg assets/screenshot.png site/assets/
           cp artifacts/rpm-*/*.rpm site/rpm/ 2>/dev/null || true
 
           if [[ -n "${GPG_PRIVATE_KEY}" ]]; then
@@ -157,37 +157,7 @@ jobs:
             )
           done
 
-          TAG="${GITHUB_REF_NAME}"
-          cat > site/index.html <<HTML
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8" />
-            <meta name="viewport" content="width=device-width,initial-scale=1" />
-            <title>videopaper</title>
-            <style>
-              :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
-              body { max-width: 820px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
-              pre { padding: 12px 14px; border-radius: 6px; overflow-x: auto; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-              code { font-family: ui-monospace, Menlo, monospace; font-size: 0.86em; }
-              a { color: #647c90; }
-            </style>
-          </head>
-          <body>
-            <p><img src="assets/banner.svg" alt="videopaper" height="48" /></p>
-            <p>Lightweight video wallpaper plugin for KDE Plasma 6 (<code>${TAG}</code>).</p>
-            <p><a href="https://github.com/JSH32/videopaper-plasma6">GitHub</a> | <a href="https://github.com/JSH32/videopaper-plasma6/releases/latest">Releases</a></p>
-            <h3>Debian / Ubuntu (APT)</h3>
-            <pre><code># Replace debian-trixie with ubuntu-26.04 if on Ubuntu
-          echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/debian-trixie ./" \
-            | sudo tee /etc/apt/sources.list.d/videopaper.list
-          sudo apt update &amp;&amp; sudo apt install videopaper-plasma6</code></pre>
-            <h3>Fedora (COPR / RPM)</h3>
-            <pre><code>sudo dnf copr enable jsh32/videopaper-plasma6
-          sudo dnf install videopaper-plasma6</code></pre>
-          </body>
-          </html>
-          HTML
+          sed "s/__VERSION__/${GITHUB_REF_NAME}/g" packaging/pages/index.html > site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

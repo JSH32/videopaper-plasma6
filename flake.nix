@@ -14,7 +14,7 @@
       packages = forAllSystems (pkgs: {
         default = pkgs.stdenv.mkDerivation {
           pname = "videopaper-plasma6";
-          version = "0.1.0";
+          version = "0.1.1";
           src = self;
 
           nativeBuildInputs = [
