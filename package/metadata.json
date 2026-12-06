@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "JSH32"
+            }
+        ],
+        "BugReportUrl": "https://github.com/JSH32/videopaper-plasma6/issues",
+        "Description": "Lightweight, low-VRAM video wallpaper plugin for KDE Plasma 6 desktop and lockscreen",
+        "Icon": "video-x-generic",
+        "Id": "org.videopaper.plasma6",
+        "License": "MIT",
+        "Name": "VideoPaper",
+        "Version": "0.1.0",
+        "Website": "https://github.com/JSH32/videopaper-plasma6"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

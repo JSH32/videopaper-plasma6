@@ -1,0 +1,184 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  fedora:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [ "43", "44" ]
+    container: fedora:${{ matrix.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            cmake ninja-build gcc-c++ pkgconf-pkg-config rpm-build redhat-rpm-config tar gzip \
+            extra-cmake-modules qt6-qtbase-devel qt6-qtdeclarative-devel \
+            ffmpeg-free-devel
+      - name: Build RPM from spec
+        run: |
+          VERSION="$(awk '/^Version:/{print $2}' packaging/videopaper-plasma6.spec)"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            sed -i "s/^Version:.*/Version:        ${VERSION}/" packaging/videopaper-plasma6.spec
+          fi
+          mkdir -p ~/rpmbuild/{SOURCES,SPECS}
+          tar --exclude=.git --exclude=build \
+              --transform "s,^\.,videopaper-plasma6-${VERSION}," \
+              -czf ~/rpmbuild/SOURCES/v${VERSION}.tar.gz .
+          cp packaging/videopaper-plasma6.spec ~/rpmbuild/SPECS/
+          rpmbuild -bb ~/rpmbuild/SPECS/videopaper-plasma6.spec
+          mkdir -p dist
+          cp ~/rpmbuild/RPMS/*/videopaper-plasma6-[0-9]*.rpm dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-fedora-${{ matrix.release }}
+          path: dist/*.rpm
+
+  debian:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:trixie
+            codename: debian-trixie
+          - image: ubuntu:26.04
+            codename: ubuntu-26.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update && apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config dpkg-dev extra-cmake-modules \
+            qt6-base-dev qt6-declarative-dev \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+      - name: Configure, Build & Package DEB
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          CMAKE_VER_ARG=""
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            CMAKE_VER_ARG="-DCPACK_PACKAGE_VERSION=${VERSION}"
+          fi
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr ${CMAKE_VER_ARG}
+          cmake --build build
+          (cd build && cpack -G DEB)
+          mkdir -p dist
+          for f in build/*.deb; do
+            mv "$f" "dist/$(basename "$f" .deb)-${{ matrix.codename }}.deb"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.codename }}
+          path: dist/*.deb
+
+  release:
+    needs: [ fedora, debian ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+
+  pages:
+    needs: [ fedora, debian ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Build minimal static site & APT repo
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg
+          mkdir -p site/assets site/apt site/rpm
+          cp assets/banner.svg assets/logo.svg site/assets/
+          cp artifacts/rpm-*/*.rpm site/rpm/ 2>/dev/null || true
+
+          if [[ -n "${GPG_PRIVATE_KEY}" ]]; then
+            printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+            KEY_ID="$(gpg --list-secret-keys --with-colons | awk -F: '/^sec/{print $5; exit}')"
+            gpg --armor --export "${KEY_ID}" > site/apt/key.gpg
+          fi
+
+          for dir in artifacts/deb-*; do
+            codename="${dir#artifacts/deb-}"
+            mkdir -p "site/apt/${codename}"
+            cp "${dir}"/*.deb "site/apt/${codename}/"
+            (
+              cd "site/apt/${codename}"
+              dpkg-scanpackages --multiversion . > Packages
+              gzip -kf Packages
+              apt-ftparchive release . > Release
+              if [[ -n "${GPG_PRIVATE_KEY}" ]]; then
+                gpg --batch --yes --pinentry-mode loopback --passphrase "${GPG_PASSPHRASE}" \
+                    --default-key "${KEY_ID}" -abs -o Release.gpg Release
+                gpg --batch --yes --pinentry-mode loopback --passphrase "${GPG_PASSPHRASE}" \
+                    --default-key "${KEY_ID}" --clearsign -o InRelease Release
+              fi
+            )
+          done
+
+          TAG="${GITHUB_REF_NAME}"
+          cat > site/index.html <<HTML
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width,initial-scale=1" />
+            <title>videopaper</title>
+            <style>
+              :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+              body { max-width: 680px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
+              pre { padding: 12px 14px; border-radius: 6px; overflow-x: auto; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+              code { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; }
+              a { color: #647c90; }
+            </style>
+          </head>
+          <body>
+            <p><img src="assets/banner.svg" alt="videopaper" height="48" /></p>
+            <p>Lightweight video wallpaper plugin for KDE Plasma 6 (<code>${TAG}</code>).</p>
+            <p><a href="https://github.com/JSH32/videopaper-plasma6">GitHub</a> | <a href="https://github.com/JSH32/videopaper-plasma6/releases/latest">Releases</a></p>
+            <h3>Debian / Ubuntu (APT)</h3>
+            <pre><code># Replace debian-trixie with ubuntu-26.04 if on Ubuntu
+          echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/debian-trixie ./" | sudo tee /etc/apt/sources.list.d/videopaper.list
+          sudo apt update &amp;&amp; sudo apt install videopaper-plasma6</code></pre>
+            <h3>Fedora (COPR / RPM)</h3>
+            <pre><code>sudo dnf copr enable jsh32/videopaper-plasma6
+          sudo dnf install videopaper-plasma6</code></pre>
+          </body>
+          </html>
+          HTML
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <style>
+    .c1 { fill: none; stroke: #475569; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .c2 { fill: #647c90; }
+    @media (prefers-color-scheme: dark) {
+      .c1 { stroke: #cbd5e1; }
+      .c2 { fill: #8fa6b8; }
+    }
+  </style>
+  <rect class="c1" x="6" y="10" width="52" height="36" rx="5"/>
+  <polygon class="c2" points="27,20 27,36 41,28"/>
+  <line class="c1" x1="22" y1="54" x2="42" y2="54"/>
+</svg>
