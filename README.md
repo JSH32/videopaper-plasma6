@@ -23,7 +23,28 @@
 
 ## Installing
 
-### Fedora
+| Distro | Channel | Install |
+| :--- | :--- | :--- |
+| <img src="https://cdn.simpleicons.org/fedora/51A2DA" width="16" height="16" valign="middle" /> **Fedora** *(43, 44, 45, Rawhide)* | [COPR](https://copr.fedorainfracloud.org/coprs/jsh32/videopaper-plasma6/) / [Releases](https://github.com/JSH32/videopaper-plasma6/releases/latest) | `sudo dnf copr enable jsh32/videopaper-plasma6 && sudo dnf install videopaper-plasma6` |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="16" height="16" valign="middle" /> **Debian** *(Trixie)* | [APT](https://jsh32.github.io/videopaper-plasma6) / [Releases](https://github.com/JSH32/videopaper-plasma6/releases/latest) | `sudo sh -c 'echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/debian-trixie ./" > /etc/apt/sources.list.d/videopaper.list' && sudo apt update && sudo apt install videopaper-plasma6` |
+| <img src="https://cdn.simpleicons.org/ubuntu/E95420" width="16" height="16" valign="middle" /> **Ubuntu** *(26.04)* | [APT](https://jsh32.github.io/videopaper-plasma6) / [Releases](https://github.com/JSH32/videopaper-plasma6/releases/latest) | `sudo sh -c 'echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/ubuntu-26.04 ./" > /etc/apt/sources.list.d/videopaper.list' && sudo apt update && sudo apt install videopaper-plasma6` |
+| <img src="https://cdn.simpleicons.org/nixos/5277C3" width="16" height="16" valign="middle" /> **NixOS** | `flake.nix` | Add `github:JSH32/videopaper-plasma6` to flake inputs and `environment.systemPackages` |
+| <img src="https://cdn.simpleicons.org/archlinux/1793D1" width="16" height="16" valign="middle" /> **Arch** | `packaging/PKGBUILD` | `git clone https://github.com/JSH32/videopaper-plasma6.git && cd videopaper-plasma6/packaging && makepkg -si` |
+
+<details>
+<summary>Building from source</summary>
+
+#### Arch
+```bash
+git clone https://github.com/JSH32/videopaper-plasma6.git
+cd videopaper-plasma6
+sudo pacman -S cmake ninja extra-cmake-modules qt6-base qt6-declarative ffmpeg
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+sudo cmake --install build
+```
+
+#### Fedora
 ```bash
 git clone https://github.com/JSH32/videopaper-plasma6.git
 cd videopaper-plasma6
@@ -34,17 +55,7 @@ cmake --build build
 sudo cmake --install build
 ```
 
-### Arch
-```bash
-git clone https://github.com/JSH32/videopaper-plasma6.git
-cd videopaper-plasma6
-sudo pacman -S cmake ninja extra-cmake-modules qt6-base qt6-declarative ffmpeg
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-cmake --build build
-sudo cmake --install build
-```
-
-### Debian / Ubuntu
+#### Debian / Ubuntu
 ```bash
 git clone https://github.com/JSH32/videopaper-plasma6.git
 cd videopaper-plasma6
@@ -55,8 +66,7 @@ cmake --build build
 sudo cmake --install build
 ```
 
-### NixOS
-Add `github:JSH32/videopaper-plasma6` to your flake inputs and include `inputs.videopaper-plasma6.packages.${pkgs.system}.default` in `environment.systemPackages`.
+</details>
 
 ## Usage
 
