@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -220,8 +221,11 @@ void LiteVideoItem::decodeLoop(std::string path, int64_t resumePtsUs)
     AVFrame *frame = nullptr;
     AVPacket *pkt = nullptr;
     SwsContext *swsCtx = nullptr;
+    uint8_t *swsBuf[4] = { nullptr, nullptr, nullptr, nullptr };
+    int swsLinesize[4] = { 0, 0, 0, 0 };
 
     auto cleanup = [&]() {
+        if (swsBuf[0]) av_freep(&swsBuf[0]);
         if (swsCtx) sws_freeContext(swsCtx);
         if (pkt) av_packet_free(&pkt);
         if (frame) av_frame_free(&frame);
@@ -357,10 +361,18 @@ void LiteVideoItem::decodeLoop(std::string path, int64_t resumePtsUs)
                 if (!swsCtx || srcW != cachedSrcW || srcH != cachedSrcH || frame->format != cachedSrcFmt
                     || dstW != cachedDstW || dstH != cachedDstH) {
                     if (swsCtx) sws_freeContext(swsCtx);
+                    if (swsBuf[0]) {
+                        av_freep(&swsBuf[0]);
+                        swsBuf[1] = swsBuf[2] = swsBuf[3] = nullptr;
+                        swsLinesize[0] = swsLinesize[1] = swsLinesize[2] = swsLinesize[3] = 0;
+                    }
                     swsCtx = sws_getContext(
                         srcW, srcH, static_cast<AVPixelFormat>(frame->format),
                         dstW, dstH, AV_PIX_FMT_RGBA,
                         SWS_BILINEAR, nullptr, nullptr, nullptr);
+                    if (av_image_alloc(swsBuf, swsLinesize, dstW, dstH, AV_PIX_FMT_RGBA, 32) < 0) {
+                        swsBuf[0] = nullptr;
+                    }
                     cachedSrcW = srcW;
                     cachedSrcH = srcH;
                     cachedSrcFmt = frame->format;
@@ -368,12 +380,14 @@ void LiteVideoItem::decodeLoop(std::string path, int64_t resumePtsUs)
                     cachedDstH = dstH;
                 }
 
-                if (swsCtx) {
-                    QImage img(dstW, dstH, QImage::Format_RGBA8888);
-                    uint8_t *dstData[4] = { img.bits(), nullptr, nullptr, nullptr };
-                    int dstLinesize[4] = { static_cast<int>(img.bytesPerLine()), 0, 0, 0 };
+                if (swsCtx && swsBuf[0]) {
+                    sws_scale(swsCtx, frame->data, frame->linesize, 0, srcH, swsBuf, swsLinesize);
 
-                    sws_scale(swsCtx, frame->data, frame->linesize, 0, srcH, dstData, dstLinesize);
+                    QImage img(dstW, dstH, QImage::Format_RGBA8888);
+                    const int rowBytes = dstW * 4;
+                    for (int y = 0; y < dstH; ++y) {
+                        std::memcpy(img.scanLine(y), swsBuf[0] + y * swsLinesize[0], rowBytes);
+                    }
 
                     {
                         std::lock_guard<std::mutex> lock(m_frameMutex);
@@ -383,7 +397,9 @@ void LiteVideoItem::decodeLoop(std::string path, int64_t resumePtsUs)
                     }
                     lastUploadTime = nowBeforeScale;
 
-                    QMetaObject::invokeMethod(this, &QQuickItem::update, Qt::QueuedConnection);
+                    if (!m_stop.load(std::memory_order_acquire)) {
+                        QMetaObject::invokeMethod(this, &QQuickItem::update, Qt::QueuedConnection);
+                    }
                 }
             }
 
