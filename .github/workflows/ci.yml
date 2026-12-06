@@ -17,10 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: [ "43", "44" ]
+        release: [ "43", "44", "45" ]
     container: fedora:${{ matrix.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install build dependencies
         run: |
           dnf install -y --setopt=install_weak_deps=False \
@@ -42,7 +42,7 @@ jobs:
           rpmbuild -bb ~/rpmbuild/SPECS/videopaper-plasma6.spec
           mkdir -p dist
           cp ~/rpmbuild/RPMS/*/videopaper-plasma6-[0-9]*.rpm dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: rpm-fedora-${{ matrix.release }}
           path: dist/*.rpm
@@ -59,7 +59,7 @@ jobs:
             codename: ubuntu-26.04
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install build dependencies
         shell: bash
         run: |
@@ -85,7 +85,7 @@ jobs:
           for f in build/*.deb; do
             mv "$f" "dist/$(basename "$f" .deb)-${{ matrix.codename }}.deb"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: deb-${{ matrix.codename }}
           path: dist/*.deb
@@ -95,7 +95,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
           merge-multiple: true
@@ -112,8 +112,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
       - name: Build minimal static site & APT repo
@@ -160,9 +160,9 @@ jobs:
             <title>videopaper</title>
             <style>
               :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
-              body { max-width: 680px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
+              body { max-width: 820px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
               pre { padding: 12px 14px; border-radius: 6px; overflow-x: auto; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-              code { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; }
+              code { font-family: ui-monospace, Menlo, monospace; font-size: 0.86em; }
               a { color: #647c90; }
             </style>
           </head>
@@ -172,7 +172,8 @@ jobs:
             <p><a href="https://github.com/JSH32/videopaper-plasma6">GitHub</a> | <a href="https://github.com/JSH32/videopaper-plasma6/releases/latest">Releases</a></p>
             <h3>Debian / Ubuntu (APT)</h3>
             <pre><code># Replace debian-trixie with ubuntu-26.04 if on Ubuntu
-          echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/debian-trixie ./" | sudo tee /etc/apt/sources.list.d/videopaper.list
+          echo "deb [trusted=yes] https://jsh32.github.io/videopaper-plasma6/apt/debian-trixie ./" \
+            | sudo tee /etc/apt/sources.list.d/videopaper.list
           sudo apt update &amp;&amp; sudo apt install videopaper-plasma6</code></pre>
             <h3>Fedora (COPR / RPM)</h3>
             <pre><code>sudo dnf copr enable jsh32/videopaper-plasma6
