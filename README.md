@@ -18,8 +18,8 @@
 
 - Works on both your desktop and lockscreen through KDE's built-in settings.
 - Automatically pauses and frees GPU memory when a fullscreen or maximized window covers the screen.
-- Uses minimal VRAM and lets your GPU idle normally.
-- Supports per-monitor videos, fill modes, FPS caps, and live preview in settings.
+- Uses VA-API hardware decoding (with zero-copy DMA-BUF on AMD/Intel) or lightweight CPU decode on NVIDIA so your GPU stays at idle clocks with minimal VRAM.
+- Shares a single decoder across monitors playing the same video, with per-monitor fill modes, FPS caps, and live preview in settings.
 
 ## Installing
 
@@ -38,7 +38,7 @@
 ```bash
 git clone https://github.com/JSH32/videopaper-plasma6.git
 cd videopaper-plasma6
-sudo pacman -S cmake ninja extra-cmake-modules qt6-base qt6-declarative ffmpeg
+sudo pacman -S cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-shadertools ffmpeg
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
 sudo cmake --install build
@@ -49,7 +49,7 @@ sudo cmake --install build
 git clone https://github.com/JSH32/videopaper-plasma6.git
 cd videopaper-plasma6
 sudo dnf install cmake ninja-build gcc-c++ extra-cmake-modules \
-  qt6-qtbase-devel qt6-qtdeclarative-devel ffmpeg-free-devel
+  qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtshadertools ffmpeg-free-devel
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
 sudo cmake --install build
@@ -60,7 +60,7 @@ sudo cmake --install build
 git clone https://github.com/JSH32/videopaper-plasma6.git
 cd videopaper-plasma6
 sudo apt install cmake ninja-build g++ pkg-config extra-cmake-modules \
-  qt6-base-dev qt6-declarative-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+  qt6-base-dev qt6-declarative-dev qt6-shader-baker libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
 sudo cmake --install build
@@ -82,7 +82,8 @@ sudo cmake --install build
 Most Plasma video wallpaper plugins are written in pure QML on top of `Qt6 Multimedia`. On NVIDIA Wayland, Qt6 Multimedia's FFmpeg backend opens CUDA/NVDEC hardware-decode contexts inside `plasmashell` and `kscreenlocker_greet`, which frequently leaks VRAM over long sessions, keeps the GPU out of P8 idle, and can hang `kscreenlocker_greet` on unlock.
 
 `videopaper-plasma6` avoids `Qt6 Multimedia` entirely:
-- A small C++ `QQuickItem` (`libvideopaperplugin.so`) decodes frames on the CPU via FFmpeg (`libavformat`, `libavcodec`, `libswscale`) with 2 threads per monitor, scaling down to the monitor's pixel dimensions before upload.
-- Frames are uploaded to a single reused opaque `QSGTexture` owned by a `QSGSimpleTextureNode`, so GPU memory stays fixed to one frame per active monitor.
-- When `UnloadWhenPaused` is enabled and a monitor is covered, the worker thread stops and the texture is released (resuming near the last PTS when uncovered).
+- A small C++ `QQuickItem` (`libvideopaperplugin.so`) decodes frames via FFmpeg (`libavformat`, `libavcodec`) using VA-API hardware decoding on AMD/Intel GPUs (`Auto` mode) or CPU decoding on NVIDIA to keep CUDA/NVDEC out of `plasmashell`.
+- When VA-API and Plasma's OpenGL context share the same GPU, frames import directly as zero-copy `EGLImage` DMA-BUFs. Otherwise, YUV420P and NV12 planes upload directly to the GPU and convert/scale in a Qt Quick fragment shader, skipping CPU `libswscale` on standard 8-bit video.
+- Monitors playing the same video file share a single decoder and frame buffer, while keeping independent per-monitor pause and unload behavior.
+- When `UnloadWhenPaused` is enabled and a monitor is covered, its GPU textures are released immediately, and once all monitors using a video are paused the decoder shuts down completely (resuming near the last PTS when uncovered).
 - Because `plasmashell` loads the compiled QML plugin directly into its process, non-NixOS distros should build against the system's Qt 6 ABI rather than a Nix devShell.

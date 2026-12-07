@@ -1,16 +1,16 @@
 #pragma once
 
-#include <QColor>
-#include <QImage>
+#include "yuvvideonode.h"
+
 #include <QQuickItem>
 #include <QUrl>
 
-#include <atomic>
-#include <condition_variable>
-#include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
+
+struct DecoderConsumer;
+class SharedDecoder;
 
 class LiteVideoItem : public QQuickItem
 {
@@ -22,6 +22,10 @@ class LiteVideoItem : public QQuickItem
     Q_PROPERTY(bool unloadWhenPaused READ unloadWhenPaused WRITE setUnloadWhenPaused NOTIFY unloadWhenPausedChanged)
     Q_PROPERTY(int fillMode READ fillMode WRITE setFillMode NOTIFY fillModeChanged)
     Q_PROPERTY(int maxFps READ maxFps WRITE setMaxFps NOTIFY maxFpsChanged)
+    Q_PROPERTY(int decodeMode READ decodeMode WRITE setDecodeMode NOTIFY decodeModeChanged)
+    Q_PROPERTY(QString activeBackend READ activeBackend NOTIFY decoderStatusChanged)
+    Q_PROPERTY(QString fallbackReason READ fallbackReason NOTIFY decoderStatusChanged)
+    Q_PROPERTY(bool fallbackIsWarning READ fallbackIsWarning NOTIFY decoderStatusChanged)
 
 public:
     enum FillMode {
@@ -30,6 +34,13 @@ public:
         Stretch = 2,
     };
     Q_ENUM(FillMode)
+
+    enum DecodeMode {
+        DecodeAuto = 0,
+        DecodeCpu = 1,
+        DecodeVaapi = 2,
+    };
+    Q_ENUM(DecodeMode)
 
     explicit LiteVideoItem(QQuickItem *parent = nullptr);
     ~LiteVideoItem() override;
@@ -49,12 +60,24 @@ public:
     int maxFps() const { return m_maxFps; }
     void setMaxFps(int fps);
 
+    int decodeMode() const { return m_decodeMode; }
+    void setDecodeMode(int mode);
+
+    QString activeBackend() const { return m_activeBackend; }
+    QString fallbackReason() const { return m_fallbackReason; }
+    bool fallbackIsWarning() const { return m_fallbackIsWarning; }
+
+    void deliverFrame(std::shared_ptr<const YuvFrame> frame, std::weak_ptr<SharedDecoder> decoder);
+    void deliverStatus(QString backend, QString reason, bool isWarning);
+
 Q_SIGNALS:
     void sourceChanged();
     void playingChanged();
     void unloadWhenPausedChanged();
     void fillModeChanged();
     void maxFpsChanged();
+    void decodeModeChanged();
+    void decoderStatusChanged();
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
@@ -63,30 +86,27 @@ protected:
 
 private:
     void reconcilePlayback();
-    void startWorker();
-    void stopWorker(bool clearFrame);
-    void decodeLoop(std::string path, int64_t resumePtsUs);
+    void detachDecoder(bool clearFrame);
 
     QUrl m_source;
     bool m_playing = true;
     bool m_unloadWhenPaused = true;
     int m_fillMode = PreserveAspectCrop;
     int m_maxFps = 0;
+    int m_decodeMode = DecodeAuto;
 
-    std::thread m_worker;
-    std::atomic<bool> m_stop{false};
-    std::atomic<bool> m_paused{false};
-    std::atomic<bool> m_running{false};
-    std::atomic<int> m_targetWidth{2560};
-    std::atomic<int> m_targetHeight{1440};
-    std::atomic<int> m_maxFpsAtomic{0};
-    std::atomic<int64_t> m_lastPtsUs{0};
-
-    std::mutex m_ctrlMutex;
-    std::condition_variable m_ctrlCv;
+    std::shared_ptr<DecoderConsumer> m_consumer;
+    std::shared_ptr<SharedDecoder> m_decoder;
+    std::string m_attachedPath;
+    int m_attachedDecodeMode = -1;
 
     std::mutex m_frameMutex;
-    QImage m_pendingFrame;
+    std::shared_ptr<const YuvFrame> m_pendingFrame;
+    std::weak_ptr<SharedDecoder> m_pendingDecoder;
     bool m_frameDirty = false;
     bool m_clearTexture = false;
+
+    QString m_activeBackend;
+    QString m_fallbackReason;
+    bool m_fallbackIsWarning = false;
 };

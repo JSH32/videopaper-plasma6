@@ -55,6 +55,7 @@ WallpaperItem {
             fillMode: root.configuration.FillMode ?? 0
             unloadWhenPaused: root.configuration.UnloadWhenPaused ?? true
             maxFps: root.configuration.MaxFps ?? 0
+            decodeMode: root.configuration.DecodeMode ?? 0
             playing: root.shouldPlay
         }
     }

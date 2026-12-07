@@ -14,7 +14,7 @@
       packages = forAllSystems (pkgs: {
         default = pkgs.stdenv.mkDerivation {
           pname = "videopaper-plasma6";
-          version = "0.1.3";
+          version = "0.2.0";
           src = self;
 
           nativeBuildInputs = [
@@ -22,6 +22,7 @@
             pkgs.ninja
             pkgs.pkg-config
             pkgs.kdePackages.extra-cmake-modules
+            pkgs.kdePackages.qtshadertools
             pkgs.kdePackages.wrapQtAppsHook
           ];
 

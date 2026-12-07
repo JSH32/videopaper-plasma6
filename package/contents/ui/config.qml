@@ -29,6 +29,8 @@ ColumnLayout {
     property bool cfg_UnloadWhenPausedDefault: true
     property int cfg_MaxFps: 0
     property int cfg_MaxFpsDefault: 0
+    property int cfg_DecodeMode: 0
+    property int cfg_DecodeModeDefault: 0
     property color cfg_BackgroundColor: "#000000"
     property color cfg_BackgroundColorDefault: "#000000"
 
@@ -116,6 +118,7 @@ ColumnLayout {
         }
 
         LiteVideoItem {
+            id: previewVideo
             anchors.fill: parent
             anchors.margins: 1
             source: root.cfg_VideoPath
@@ -123,6 +126,7 @@ ColumnLayout {
             playing: root.visible && root.cfg_VideoPath.length > 0 && !root.previewPaused
             unloadWhenPaused: false
             maxFps: 24
+            decodeMode: root.cfg_DecodeMode
         }
 
         ColumnLayout {
@@ -149,6 +153,31 @@ ColumnLayout {
                 text: "Choose Video…"
                 icon.name: "document-open"
                 onClicked: fileDialog.open()
+            }
+        }
+
+        Rectangle {
+            readonly property color statusAccent: previewVideo.fallbackIsWarning
+                ? "#FBBF24"
+                : (previewVideo.activeBackend.indexOf("VA-API") === 0 ? "#4ADE80" : "#60A5FA")
+
+            visible: root.cfg_VideoPath.length > 0 && previewVideo.activeBackend.length > 0
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: Kirigami.Units.smallSpacing + 2
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.rgba(0, 0, 0, 0.65)
+            border.width: 1
+            border.color: Qt.alpha(statusAccent, 0.7)
+            implicitWidth: statusPillLabel.implicitWidth + 14
+            implicitHeight: statusPillLabel.implicitHeight + 6
+
+            QQC2.Label {
+                id: statusPillLabel
+                anchors.centerIn: parent
+                text: previewVideo.activeBackend
+                color: "#F1F5F9"
+                font: Kirigami.Theme.smallFont
             }
         }
 
@@ -343,6 +372,30 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             Layout.topMargin: -Kirigami.Units.smallSpacing
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: "Video decoder:"
+            model: ["Auto (VA-API on AMD/Intel, CPU on NVIDIA)", "CPU only", "VA-API (hardware)"]
+            currentIndex: root.cfg_DecodeMode
+            onActivated: index => root.cfg_DecodeMode = index
+        }
+
+        QQC2.Label {
+            visible: previewVideo.activeBackend.length > 0 && !previewVideo.fallbackIsWarning && previewVideo.fallbackReason.length > 0
+            text: previewVideo.fallbackReason
+            opacity: 0.65
+            font: Kirigami.Theme.smallFont
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+            Layout.topMargin: -Kirigami.Units.smallSpacing
+        }
+
+        Kirigami.InlineMessage {
+            visible: previewVideo.fallbackIsWarning && previewVideo.fallbackReason.length > 0
+            type: Kirigami.MessageType.Warning
+            text: previewVideo.fallbackReason
+            Layout.fillWidth: true
         }
 
         RowLayout {
