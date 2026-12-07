@@ -7,28 +7,47 @@
 #include <QSGTexture>
 #include <qsgtexture_platform.h>
 
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
-#include <GL/gl.h>
-#include <GL/glext.h>
 #include <dlfcn.h>
 
+#include <cstdint>
 #include <cstring>
 
 namespace {
 
+using EglDisplay = void *;
+using EglContext = void *;
+using EglClientBuffer = void *;
+using EglImage = void *;
+using EglInt = int32_t;
+using EglEnum = unsigned int;
+using EglBoolean = unsigned int;
+
+constexpr EglInt kEglNone = 0x3038;
+constexpr EglInt kEglExtensions = 0x3055;
+constexpr EglInt kEglHeight = 0x3056;
+constexpr EglInt kEglWidth = 0x3057;
+constexpr EglEnum kEglLinuxDmaBufExt = 0x3270;
+constexpr EglInt kEglLinuxDrmFourccExt = 0x3271;
+constexpr EglInt kEglDmaBufPlane0FdExt = 0x3272;
+constexpr EglInt kEglDmaBufPlane0OffsetExt = 0x3273;
+constexpr EglInt kEglDmaBufPlane0PitchExt = 0x3274;
+constexpr EglInt kEglDmaBufPlane0ModifierLoExt = 0x3443;
+constexpr EglInt kEglDmaBufPlane0ModifierHiExt = 0x3444;
 constexpr uint64_t kDrmFormatModInvalid = 0x00ffffffffffffffULL;
 
 struct EglDmaBufApi {
-    using GetCurrentDisplayFn = EGLDisplay (*)();
-    using QueryStringFn = const char *(*)(EGLDisplay, EGLint);
+    using GetCurrentDisplayFn = EglDisplay (*)();
+    using QueryStringFn = const char *(*)(EglDisplay, EglInt);
     using GetProcAddressFn = void (*(*)(const char *))();
+    using CreateImageKhrFn = EglImage (*)(EglDisplay, EglContext, EglEnum, EglClientBuffer, const EglInt *);
+    using DestroyImageKhrFn = EglBoolean (*)(EglDisplay, EglImage);
+    using GlEglImageTargetTexture2dOesFn = void (*)(GLenum, void *);
 
     GetCurrentDisplayFn getCurrentDisplay = nullptr;
     QueryStringFn queryString = nullptr;
-    PFNEGLCREATEIMAGEKHRPROC createImageKHR = nullptr;
-    PFNEGLDESTROYIMAGEKHRPROC destroyImageKHR = nullptr;
-    PFNGLEGLIMAGETARGETTEXTURE2DOESPROC glEGLImageTargetTexture2DOES = nullptr;
+    CreateImageKhrFn createImageKHR = nullptr;
+    DestroyImageKhrFn destroyImageKHR = nullptr;
+    GlEglImageTargetTexture2dOesFn glEGLImageTargetTexture2DOES = nullptr;
     bool initialized = false;
     bool available = false;
 
@@ -59,41 +78,41 @@ struct EglDmaBufApi {
             return;
         }
 
-        createImageKHR = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(getProc("eglCreateImageKHR"));
-        destroyImageKHR = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(getProc("eglDestroyImageKHR"));
-        glEGLImageTargetTexture2DOES = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(
+        createImageKHR = reinterpret_cast<CreateImageKhrFn>(getProc("eglCreateImageKHR"));
+        destroyImageKHR = reinterpret_cast<DestroyImageKhrFn>(getProc("eglDestroyImageKHR"));
+        glEGLImageTargetTexture2DOES = reinterpret_cast<GlEglImageTargetTexture2dOesFn>(
             getProc("glEGLImageTargetTexture2DOES"));
 
         available = (createImageKHR && destroyImageKHR && glEGLImageTargetTexture2DOES);
     }
 };
 
-EGLImageKHR createPlaneEglImage(const EglDmaBufApi &api, EGLDisplay dpy,
-                                const DmaBufPlane &plane, bool hasModifiers)
+EglImage createPlaneEglImage(const EglDmaBufApi &api, EglDisplay dpy,
+                             const DmaBufPlane &plane, bool hasModifiers)
 {
-    EGLint attrs[20];
+    EglInt attrs[20];
     int i = 0;
-    attrs[i++] = EGL_WIDTH;
+    attrs[i++] = kEglWidth;
     attrs[i++] = plane.width;
-    attrs[i++] = EGL_HEIGHT;
+    attrs[i++] = kEglHeight;
     attrs[i++] = plane.height;
-    attrs[i++] = EGL_LINUX_DRM_FOURCC_EXT;
-    attrs[i++] = static_cast<EGLint>(plane.fourcc);
-    attrs[i++] = EGL_DMA_BUF_PLANE0_FD_EXT;
+    attrs[i++] = kEglLinuxDrmFourccExt;
+    attrs[i++] = static_cast<EglInt>(plane.fourcc);
+    attrs[i++] = kEglDmaBufPlane0FdExt;
     attrs[i++] = plane.fd;
-    attrs[i++] = EGL_DMA_BUF_PLANE0_OFFSET_EXT;
-    attrs[i++] = static_cast<EGLint>(plane.offset);
-    attrs[i++] = EGL_DMA_BUF_PLANE0_PITCH_EXT;
-    attrs[i++] = static_cast<EGLint>(plane.pitch);
+    attrs[i++] = kEglDmaBufPlane0OffsetExt;
+    attrs[i++] = static_cast<EglInt>(plane.offset);
+    attrs[i++] = kEglDmaBufPlane0PitchExt;
+    attrs[i++] = static_cast<EglInt>(plane.pitch);
     if (hasModifiers && plane.modifier != kDrmFormatModInvalid) {
-        attrs[i++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT;
-        attrs[i++] = static_cast<EGLint>(plane.modifier & 0xffffffffu);
-        attrs[i++] = EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT;
-        attrs[i++] = static_cast<EGLint>(plane.modifier >> 32);
+        attrs[i++] = kEglDmaBufPlane0ModifierLoExt;
+        attrs[i++] = static_cast<EglInt>(plane.modifier & 0xffffffffu);
+        attrs[i++] = kEglDmaBufPlane0ModifierHiExt;
+        attrs[i++] = static_cast<EglInt>(plane.modifier >> 32);
     }
-    attrs[i++] = EGL_NONE;
+    attrs[i++] = kEglNone;
 
-    return api.createImageKHR(dpy, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attrs);
+    return api.createImageKHR(dpy, nullptr, kEglLinuxDmaBufExt, nullptr, attrs);
 }
 
 struct YuvUniforms {
@@ -247,11 +266,11 @@ void YuvMaterial::releaseDmaBufResources()
     auto &api = EglDmaBufApi::instance();
     if (eglDisplay && api.destroyImageKHR) {
         if (eglImageY) {
-            api.destroyImageKHR(static_cast<EGLDisplay>(eglDisplay), static_cast<EGLImageKHR>(eglImageY));
+            api.destroyImageKHR(eglDisplay, eglImageY);
             eglImageY = nullptr;
         }
         if (eglImageUV) {
-            api.destroyImageKHR(static_cast<EGLDisplay>(eglDisplay), static_cast<EGLImageKHR>(eglImageUV));
+            api.destroyImageKHR(eglDisplay, eglImageUV);
             eglImageUV = nullptr;
         }
     }
@@ -327,23 +346,23 @@ bool YuvVideoNode::tryUploadDmaBuf(QQuickWindow *window, const YuvFrame &frame)
         return false;
     }
 
-    EGLDisplay dpy = api.getCurrentDisplay();
-    if (dpy == EGL_NO_DISPLAY) {
+    EglDisplay dpy = api.getCurrentDisplay();
+    if (!dpy) {
         return false;
     }
 
-    const char *exts = api.queryString(dpy, EGL_EXTENSIONS);
+    const char *exts = api.queryString(dpy, kEglExtensions);
     if (!exts || !std::strstr(exts, "EGL_EXT_image_dma_buf_import")) {
         return false;
     }
     const bool hasModifiers = (std::strstr(exts, "EGL_EXT_image_dma_buf_import_modifiers") != nullptr);
 
-    EGLImageKHR imgY = createPlaneEglImage(api, dpy, frame.dmabuf->planeY, hasModifiers);
-    if (imgY == EGL_NO_IMAGE_KHR) {
+    EglImage imgY = createPlaneEglImage(api, dpy, frame.dmabuf->planeY, hasModifiers);
+    if (!imgY) {
         return false;
     }
-    EGLImageKHR imgUV = createPlaneEglImage(api, dpy, frame.dmabuf->planeUV, hasModifiers);
-    if (imgUV == EGL_NO_IMAGE_KHR) {
+    EglImage imgUV = createPlaneEglImage(api, dpy, frame.dmabuf->planeUV, hasModifiers);
+    if (!imgUV) {
         api.destroyImageKHR(dpy, imgY);
         return false;
     }
@@ -364,14 +383,14 @@ bool YuvVideoNode::tryUploadDmaBuf(QQuickWindow *window, const YuvFrame &frame)
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    api.glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, static_cast<GLeglImageOES>(imgY));
+    api.glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imgY);
 
     gl->glBindTexture(GL_TEXTURE_2D, m_material.glTexUV);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    api.glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, static_cast<GLeglImageOES>(imgUV));
+    api.glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imgUV);
 
     gl->glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevBinding));
 
@@ -398,12 +417,10 @@ bool YuvVideoNode::tryUploadDmaBuf(QQuickWindow *window, const YuvFrame &frame)
 
     if (m_material.eglDisplay && api.destroyImageKHR) {
         if (m_material.eglImageY) {
-            api.destroyImageKHR(static_cast<EGLDisplay>(m_material.eglDisplay),
-                                static_cast<EGLImageKHR>(m_material.eglImageY));
+            api.destroyImageKHR(m_material.eglDisplay, m_material.eglImageY);
         }
         if (m_material.eglImageUV) {
-            api.destroyImageKHR(static_cast<EGLDisplay>(m_material.eglDisplay),
-                                static_cast<EGLImageKHR>(m_material.eglImageUV));
+            api.destroyImageKHR(m_material.eglDisplay, m_material.eglImageUV);
         }
     }
 
